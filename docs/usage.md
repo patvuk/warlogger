@@ -97,7 +97,10 @@ The Windows app and the macOS app look for a newer release on GitHub at start. T
 
 - A game selector
 - The newest logs. Click a log to upload it.
-- The buttons Upload latest, Live / Stop live, Report, Login, Folder and About
+- The buttons Upload latest, Live / Stop live, Report, Login / Logout, Folder and About
+- The account for the selected game, and a login form
+
+**Live** also uploads the fights that are already in the newest log, the same as `warlogger live --all`. To upload only new fights, set `liveUploadsAll` to `false` in the widget settings.
 
 `warlogger omarchy uninstall` removes the widget. During an upload, the CLI writes its status to `$XDG_RUNTIME_DIR/warlogger/status.json`. The widget reads this file.
 

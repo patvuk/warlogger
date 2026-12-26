@@ -19,7 +19,8 @@
     "allowMultiple": false,
     "defaultSection": "right",
     "defaults": {
-      "refreshIntervalSec": 2
+      "refreshIntervalSec": 2,
+      "liveUploadsAll": true
     },
     "schema": [
       {
@@ -30,6 +31,12 @@
         "max": 60,
         "step": 1,
         "defaultValue": 2
+      },
+      {
+        "key": "liveUploadsAll",
+        "type": "boolean",
+        "label": "Live also uploads fights already in the log",
+        "defaultValue": true
       }
     ]
   }
