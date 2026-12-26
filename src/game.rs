@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use std::time::SystemTime;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -161,6 +162,16 @@ impl Game {
 
     pub fn site(&self) -> &'static str {
         self.host.split_once('.').map_or(self.host, |(_, rest)| rest)
+    }
+
+    /// The official uploader marks live segments of these games as real-time after it catches up.
+    pub fn real_time(&self) -> bool {
+        self.prefix == "WoWCombatLog"
+    }
+
+    /// How long the log must be quiet before the fight in it is over, as in the official uploader.
+    pub fn idle(&self) -> Duration {
+        Duration::from_secs(if matches!(self.id, "wow" | "forever") { 360 } else { 120 })
     }
 
     pub fn base(&self) -> String {
