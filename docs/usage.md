@@ -109,7 +109,8 @@ Warlogger uses the same `/desktop-client` endpoints as the official uploader.
 2. It downloads the parser of the site from `/desktop-client/parser`. It runs the parser in an embedded JavaScript engine: QuickJS on Windows and Linux, JavaScriptCore on macOS. `host/host.js` supplies the browser objects that the parser needs. Thus the parser is always current, and Warlogger does not need its own log format code.
 3. It reads the log in parts of 4 MB. It sends each part to the parser as one text, and the JavaScript engine divides it into lines. To skip or select fights, it first runs the parser in scan mode to get the list of fights. Then it sends the time ranges of the selected fights to the parser during the upload.
 4. For each group of completed fights, it compresses the master table and the events. It uploads them as a report segment. Then it releases the memory.
-5. At the end, it closes the report.
+5. During live logging of World of Warcraft, it marks the uploads as real-time. It also uploads a dungeon run in progress, and the next upload replaces it.
+6. At the end, it closes the report.
 
 On Windows and Linux, Warlogger finds the fights in World of Warcraft logs with its own Rust code. This code uses the same rules as the parser of the site, but it does not connect to the site. Before an upload of selected fights, the JavaScript engine converts the start and end times of the fights, so that the parser gets the same time ranges.
 

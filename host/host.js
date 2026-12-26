@@ -155,9 +155,14 @@ function __fights() {
   return __last["collect-fights-completed"] || { fights: [] };
 }
 
+function __useProgress() {
+  __last["collect-fights-completed"] = __last["collect-in-progress-fight-completed"];
+}
+
 function __summary() {
-  var f = __fights();
-  return JSON.stringify({ count: f.fights.length, start: f.startTime || 0, end: f.endTime || 0, mythic: f.mythic || 0 });
+  var f = __fights(), events = 0;
+  for (var i = 0; i < f.fights.length; i++) events += f.fights[i].eventCount;
+  return JSON.stringify({ count: f.fights.length, events: events, start: f.startTime || 0, end: f.endTime || 0, mythic: f.mythic || 0 });
 }
 
 function __fightsText() {

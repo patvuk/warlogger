@@ -328,11 +328,18 @@ impl Site {
             .ok_or_else(|| format!("create-report: {}", message(v.to_string().as_bytes())))
     }
 
-    pub fn master(&mut self, code: &str, segment: i64, players: &str, zip: Vec<u8>) -> Result<(), String> {
+    pub fn master(
+        &mut self,
+        code: &str,
+        segment: i64,
+        real_time: bool,
+        players: &str,
+        zip: Vec<u8>,
+    ) -> Result<(), String> {
         let segment = segment.to_string();
         let fields = [
             ("segmentId", segment.as_str()),
-            ("isRealTime", "false"),
+            ("isRealTime", if real_time { "true" } else { "false" }),
             ("players", players),
         ];
         let (kind, body) = multipart(&fields, zip);

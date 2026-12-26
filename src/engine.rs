@@ -6,6 +6,7 @@ const HOST: &str = include_str!("../host/host.js");
 
 pub struct Summary {
     pub count: usize,
+    pub events: i64,
     pub start: i64,
     pub end: i64,
     pub mythic: i64,
@@ -151,11 +152,21 @@ impl Engine {
             m.set("pushFightIfNeeded", push)?;
             m.set("scanningOnly", false)
         })?;
+        self.summary()
+    }
 
+    pub fn fight_in_progress(&self) -> Result<Summary, String> {
+        self.ask("collect-in-progress-fight", |_| Ok(()))?;
+        self.eval::<()>("__useProgress()")?;
+        self.summary()
+    }
+
+    fn summary(&self) -> Result<Summary, String> {
         let summary: Value = serde_json::from_str(&self.eval::<String>("__summary()")?).map_err(|e| e.to_string())?;
         let num = |k: &str| summary[k].as_f64().unwrap_or(0.0) as i64;
         Ok(Summary {
             count: num("count") as usize,
+            events: num("events"),
             start: num("start"),
             end: num("end"),
             mythic: num("mythic"),

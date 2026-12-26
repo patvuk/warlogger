@@ -10,7 +10,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 const CHUNK: usize = 4 << 20;
-const IDLE: Duration = Duration::from_secs(120);
 const MAX_AGE: Duration = Duration::from_secs(6 * 3600);
 const TICK: Duration = Duration::from_secs(1);
 
@@ -132,6 +131,7 @@ struct Run {
     code: String,
     segment: i64,
     live: bool,
+    real_time: bool,
 }
 
 struct Reader {
@@ -322,7 +322,12 @@ impl Session {
 
         let code = self.site.create(&report)?;
         self.engine.report_code(&code)?;
-        Ok(Run { code, segment: 1, live })
+        Ok(Run {
+            code,
+            segment: 1,
+            live,
+            real_time: false,
+        })
     }
 
     fn part(
@@ -343,13 +348,19 @@ impl Session {
             self.engine.parse(part.text, region, file, part.span, scan)?;
         }
 
-        let fights = self.engine.fights(push)?;
+        let mut fights = self.engine.fights(push)?;
+        let mut partial = 0;
+        if fights.count == 0 && run.real_time {
+            fights = self.engine.fight_in_progress()?;
+            partial = fights.events;
+        }
         if fights.count == 0 {
             return Ok(false);
         }
 
         let (master, players) = self.engine.master(&run.code)?;
-        self.site.master(&run.code, run.segment, &players, zip::pack(&master))?;
+        self.site
+            .master(&run.code, run.segment, run.real_time, &players, zip::pack(&master))?;
         drop(master);
 
         let events = zip::pack(&self.engine.fights_text()?);
@@ -358,18 +369,18 @@ impl Session {
             "endTime": fights.end,
             "mythic": fights.mythic,
             "isLiveLog": run.live,
-            "isRealTime": false,
-            "inProgressEventCount": 0,
+            "isRealTime": run.real_time,
+            "inProgressEventCount": partial,
             "segmentId": run.segment,
         });
 
         let next = self.site.segment(&run.code, parameters, events)?;
-        if next > 0 {
+        if partial == 0 && next > 0 {
             run.segment = next;
         }
 
         self.engine.clear()?;
-        Ok(true)
+        Ok(partial == 0)
     }
 
     fn finish<T>(&mut self, run: &Run, result: Result<T, String>) -> Result<T, String> {
@@ -576,18 +587,20 @@ impl Session {
 
             let part = reader.next(stop)?;
             let fresh = !part.text.is_empty();
-            let idle = std::fs::metadata(&*path)
-                .and_then(|m| m.modified())
-                .map_or(true, |m| SystemTime::now().duration_since(m).unwrap_or_default() > IDLE);
+            let caught_up = part.eof;
+            let idle = std::fs::metadata(&*path).and_then(|m| m.modified()).map_or(true, |m| {
+                SystemTime::now().duration_since(m).unwrap_or_default() > self.game.idle()
+            });
 
             pushed &= !fresh;
-            let push = stop || (idle && !pushed);
+            let push = ends_fight(stop, fresh, idle, pushed);
             let file = path.to_string_lossy().into_owned();
 
             if self.part(run, &target.region, &file, part, push, &[])? {
                 notify(Event::Step("uploaded new fights".into()));
             }
             pushed |= push;
+            run.real_time |= caught_up && self.game.real_time();
 
             if stop {
                 return Ok(());
@@ -596,5 +609,23 @@ impl Session {
                 std::thread::sleep(TICK);
             }
         }
+    }
+}
+
+fn ends_fight(stop: bool, fresh: bool, idle: bool, pushed: bool) -> bool {
+    stop || (idle && !fresh && !pushed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ends_fight;
+
+    #[test]
+    fn fight_ends_once_in_a_quiet_log() {
+        assert!(!ends_fight(false, true, true, false), "new text from an old file");
+        assert!(!ends_fight(false, false, false, false), "file changed recently");
+        assert!(ends_fight(false, false, true, false), "quiet file");
+        assert!(!ends_fight(false, false, true, true), "already ended");
+        assert!(ends_fight(true, true, false, true), "stop");
     }
 }
